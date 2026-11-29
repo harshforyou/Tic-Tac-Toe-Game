@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tic-Tac-Toe | PvP & CPU</title>
+  <!-- Bootstrap 5.3 CSS & Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --card-bg: #1e293b;
+      --cell-bg: #334155;
+      --cell-hover: #475569;
+      --x-color: #38bdf8;
+      --o-color: #f43f5e;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    .game-card {
+      background-color: var(--card-bg);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 1.25rem;
+      max-width: 430px;
+      width: 100%;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 1.25rem 0;
+    }
+
+    .cell {
+      aspect-ratio: 1 / 1;
+      background-color: var(--cell-bg);
+      border: none;
+      border-radius: 0.85rem;
+      font-size: 2.75rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s ease, background-color 0.2s ease;
+      user-select: none;
+    }
+
+    .cell:hover:not(:disabled) {
+      background-color: var(--cell-hover);
+      transform: translateY(-2px);
+    }
+
+    .cell:disabled {
+      cursor: default;
+    }
+
+    .cell.x { color: var(--x-color); }
+    .cell.o { color: var(--o-color); }
+
+    .cell.win {
+      background-color: #0f766e;
+      color: #fff;
+      box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+      transform: scale(1.04);
+    }
+
+    .score-pill {
+      background-color: var(--cell-bg);
+      border-radius: 0.75rem;
+      padding: 0.5rem 0.75rem;
+    }
+  </style>
+</head>
+<body class="p-3">
+
+  <div class="card game-card shadow-lg p-4 text-center">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h4 class="fw-bold mb-0"><i class="bi bi-cpu text-info me-2"></i>Tic-Tac-Toe</h4>
+      <span class="badge bg-info text-dark" id="modeBadge">CPU Mode</span>
+    </div>
+
+    <!-- Mode & CPU Difficulty Selectors -->
+    <div class="row g-2 mb-3">
+      <div class="col-6">
+        <select id="modeSelect" class="form-select form-select-sm bg-dark text-light border-secondary">
+          <option value="cpu" selected>1P vs CPU</option>
+          <option value="pvp">2 Players (PvP)</option>
+        </select>
+      </div>
+      <div class="col-6" id="difficultyWrapper">
+        <select id="difficultySelect" class="form-select form-select-sm bg-dark text-light border-secondary">
+          <option value="easy">CPU: Easy</option>
+          <option value="medium" selected>CPU: Medium</option>
+          <option value="hard">CPU: Unbeatable</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Scoreboard -->
+    <div class="row g-2 mb-3">
+      <div class="col-4">
+        <div class="score-pill">
+          <small class="d-block text-info fw-semibold" id="labelX">You (X)</small>
+          <span class="fs-5 fw-bold" id="scoreX">0</span>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="score-pill">
+          <small class="d-block text-secondary fw-semibold">Draws</small>
+          <span class="fs-5 fw-bold" id="scoreDraw">0</span>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="score-pill">
+          <small class="d-block text-danger fw-semibold" id="labelO">CPU (O)</small>
+          <span class="fs-5 fw-bold" id="scoreO">0</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Turn / Winner Status -->
+    <div id="statusBadge" class="alert alert-dark py-2 mb-0 fw-semibold border-secondary">
+      Your Turn (<span class="text-info">X</span>)
+    </div>
+
+    <!-- 3x3 Board -->
+    <div class="board" id="board">
+      <button class="cell" data-index="0"></button>
+      <button class="cell" data-index="1"></button>
+      <button class="cell" data-index="2"></button>
+      <button class="cell" data-index="3"></button>
+      <button class="cell" data-index="4"></button>
+      <button class="cell" data-index="5"></button>
+      <button class="cell" data-index="6"></button>
+      <button class="cell" data-index="7"></button>
+      <button class="cell" data-index="8"></button>
+    </div>
+
+    <!-- Controls -->
+    <div class="d-flex gap-2">
+      <button id="restartBtn" class="btn btn-info fw-semibold flex-grow-1">
+        <i class="bi bi-arrow-clockwise me-1"></i> New Round
+      </button>
+      <button id="resetScoreBtn" class="btn btn-outline-secondary">
+        Reset Scores
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const cells = document.querySelectorAll('.cell');
+    const statusBadge = document.getElementById('statusBadge');
+    const modeSelect = document.getElementById('modeSelect');
+    const difficultySelect = document.getElementById('difficultySelect');
+    const difficultyWrapper = document.getElementById('difficultyWrapper');
+    const modeBadge = document.getElementById('modeBadge');
+    const labelX = document.getElementById('labelX');
+    const labelO = document.getElementById('labelO');
+
+    const winPatterns = [
+      [0, 1, 2], [3, 4, 5], [6, 7, 8],
+      [0, 3, 6], [1, 4, 7], [2, 5, 8],
+      [0, 4, 8], [2, 4, 6]
+    ];
+
+    let boardState = Array(9).fill('');
+    let currentPlayer = 'X';
+    let gameActive = true;
+    let isCpuThinking = false;
+    let scores = { X: 0, O: 0, Draw: 0 };
+
+    cells.forEach(cell => {
+      cell.addEventListener('click', () => {
+        const index = Number(cell.dataset.index);
+        if (!gameActive || isCpuThinking || boardState[index] !== '') return;
+
+        makeMove(index, currentPlayer);
+
+        if (gameActive && modeSelect.value === 'cpu' && currentPlayer === 'O') {
+          isCpuThinking = true;
+          setTimeout(() => {
+            cpuTurn();
+            isCpuThinking = false;
+          }, 350);
+        }
+      });
+    });
+
+    function makeMove(index, player) {
+      boardState[index] = player;
+      const cell = cells[index];
+      cell.textContent = player;
+      cell.classList.add(player.toLowerCase());
+      cell.disabled = true;
+
+      const winCombo = getWinningCombo(boardState, player);
+      if (winCombo) {
+        gameActive = false;
+        winCombo.forEach(i => cells[i].classList.add('win'));
+        scores[player]++;
+        updateScoreboard();
+
+        let winMsg = `Player ${player} Wins!`;
+        if (modeSelect.value === 'cpu') {
+          winMsg = player === 'X' ? 'You Win!' : 'CPU Wins!';
+        }
+        statusBadge.innerHTML = `<i class="bi bi-trophy-fill text-warning me-1"></i> ${winMsg}`;
+        return;
+      }
+
+      if (!boardState.includes('')) {
+        gameActive = false;
+        scores.Draw++;
+        updateScoreboard();
+        statusBadge.textContent = "It's a Draw!";
+        return;
+      }
+
+      currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+      updateTurnText();
+    }
+
+    function updateTurnText() {
+      if (modeSelect.value === 'cpu') {
+        statusBadge.innerHTML = currentPlayer === 'X'
+          ? `Your Turn (<span class="text-info">X</span>)`
+          : `<span class="text-danger">CPU</span> is thinking...`;
+      } else {
+        const color = currentPlayer === 'X' ? 'text-info' : 'text-danger';
+        statusBadge.innerHTML = `Player <span class="${color}">${currentPlayer}</span>'s Turn`;
+      }
+    }
+
+    // CPU Decision Engine (Easy / Medium / Unbeatable Minimax)
+    function cpuTurn() {
+      if (!gameActive) return;
+      const level = difficultySelect.value;
+      let move;
+
+      if (level === 'easy') {
+        move = getRandomMove();
+      } else if (level === 'medium') {
+        move = findTacticalMove('O') ?? findTacticalMove('X') ?? (boardState[4] === '' ? 4 : getRandomMove());
+      } else {
+        move = getBestMinimaxMove();
+      }
+
+      if (move !== null && move !== undefined) {
+        makeMove(move, 'O');
+      }
+    }
+
+    function getRandomMove() {
+      const empty = boardState.map((v, i) => v === '' ? i : null).filter(v => v !== null);
+      return empty[Math.floor(Math.random() * empty.length)];
+    }
+
+    function findTacticalMove(player) {
+      for (const [a, b, c] of winPatterns) {
+        const line = [boardState[a], boardState[b], boardState[c]];
+        if (line.filter(v => v === player).length === 2 && line.includes('')) {
+          return [a, b, c][line.indexOf('')];
+        }
+      }
+      return null;
+    }
+
+    // Minimax Algorithm for Unbeatable CPU
+    function getBestMinimaxMove() {
+      let bestScore = -Infinity;
+      let bestMove = null;
+      for (let i = 0; i < 9; i++) {
+        if (boardState[i] === '') {
+          boardState[i] = 'O';
+          const score = minimax(boardState, 0, false);
+          boardState[i] = '';
+          if (score > bestScore) {
+            bestScore = score;
+            bestMove = i;
+          }
+        }
+      }
+      return bestMove;
+    }
+
+    function minimax(board, depth, isMaximizing) {
+      if (getWinningCombo(board, 'O')) return 10 - depth;
+      if (getWinningCombo(board, 'X')) return depth - 10;
+      if (!board.includes('')) return 0;
+
+      if (isMaximizing) {
+        let best = -Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] === '') {
+            board[i] = 'O';
+            best = Math.max(best, minimax(board, depth + 1, false));
+            board[i] = '';
+          }
+        }
+        return best;
+      } else {
+        let best = Infinity;
+        for (let i = 0; i < 9; i++) {
+          if (board[i] === '') {
+            board[i] = 'X';
+            best = Math.min(best, minimax(board, depth + 1, true));
+            board[i] = '';
+          }
+        }
+        return best;
+      }
+    }
+
+    function getWinningCombo(board, player) {
+      return winPatterns.find(pattern => pattern.every(idx => board[idx] === player)) || null;
+    }
+
+    function updateScoreboard() {
+      document.getElementById('scoreX').textContent = scores.X;
+      document.getElementById('scoreO').textContent = scores.O;
+      document.getElementById('scoreDraw').textContent = scores.Draw;
+    }
+
+    function resetBoard() {
+      boardState = Array(9).fill('');
+      currentPlayer = 'X';
+      gameActive = true;
+      isCpuThinking = false;
+      updateTurnText();
+      cells.forEach(cell => {
+        cell.textContent = '';
+        cell.disabled = false;
+        cell.classList.remove('x', 'o', 'win');
+      });
+    }
+
+    modeSelect.addEventListener('change', () => {
+      const isCpu = modeSelect.value === 'cpu';
+      difficultyWrapper.classList.toggle('d-none', !isCpu);
+      modeBadge.textContent = isCpu ? 'CPU Mode' : '2P Mode';
+      labelX.textContent = isCpu ? 'You (X)' : 'Player X';
+      labelO.textContent = isCpu ? 'CPU (O)' : 'Player O';
+      scores = { X: 0, O: 0, Draw: 0 };
+      updateScoreboard();
+      resetBoard();
+    });
+
+    difficultySelect.addEventListener('change', resetBoard);
+    document.getElementById('restartBtn').addEventListener('click', resetBoard);
+    document.getElementById('resetScoreBtn').addEventListener('click', () => {
+      scores = { X: 0, O: 0, Draw: 0 };
+      updateScoreboard();
+      resetBoard();
+    });
+  </script>
+</body>
+</html>
